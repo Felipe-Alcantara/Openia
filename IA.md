@@ -673,9 +673,11 @@ Felixo-AI-Core.
 - Preços públicos em 23/12/2026: 70 modelos, cobrados por imagem (com variantes de
   resolução), por token ou por megapixel. Para token a estimativa supõe de 1.000 a
   8.000 tokens por imagem, porque o OpenRouter não informa quantos serão.
-- `python -m pytest -q`: 151 passaram (eram 127). Os do MCP usam um OpenRouter de
-  mentira em HTTP local, um deles pelo processo de verdade em stdio. Tirar a trava de
-  concorrência, o `retries=0`, a exigência de limite ou a conferência do custo faz o
-  teste correspondente falhar.
+- `python -m pytest -q`: 151 passaram (eram 127), com o SDK `mcp` 2.3.0 e com o 2.4.1.
+  Os do MCP usam um OpenRouter de mentira em HTTP local, um deles pelo processo de
+  verdade em stdio. Tirar a trava de concorrência, o `retries=0`, a exigência de limite
+  ou a conferência do custo faz o teste correspondente falhar.
+- O 2.3.0 não aceita `log_level=None`, que o 2.4.1 aceita: teste com a versão travada
+  do Felixo (`openia.requisitos.txt`), não só com a mais nova.
 - **Não medido:** geração real pelo MCP (gasta crédito) e o formato real de
   `/api/v1/key` com renovação diária.
