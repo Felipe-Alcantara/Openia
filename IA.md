@@ -640,6 +640,17 @@ A versão segue 0.2.1: o `pip --upgrade` só reinstala com versão nova e o Feli
 fixa o Openia por commit, então subir a versão e o pino é uma entrega à parte. O
 `usage.py` (`run`) já mostra a resposta do OpenRouter no 403 e não mudou.
 
+## [2026-12-23] Datas de lançamento e de saída no `openia models --json`
+
+- Cada modelo passa a trazer `created` e `expiration_date`, com o nome e o formato
+  da listagem do OpenRouter. São opcionais: sem o dado, a chave não aparece, e um
+  Felixo antigo ignora as duas.
+- Um cache ainda fresco, mas gravado por versão sem as datas, é buscado de novo.
+  Sem isso, quem atualizasse ficaria até 24 h sem vê-las. Sem rede, ele ainda vale.
+- Medido na listagem pública: 488 modelos, todos com `created`, 28 com
+  `expiration_date`. `python -m pytest -q`: 129 passaram (eram 127).
+- A versão segue 0.2.1: subir a versão e o pino do Felixo é uma entrega à parte.
+
 ## [2026-12-23] `openia mcp`: agentes geram imagem com custo antes, custo depois e teto na chave
 
 Task `Openia/MCP — criar o servidor MCP do Openia`, feita por Claude Code
@@ -673,7 +684,7 @@ Felixo-AI-Core.
 - Preços públicos em 23/12/2026: 70 modelos, cobrados por imagem (com variantes de
   resolução), por token ou por megapixel. Para token a estimativa supõe de 1.000 a
   8.000 tokens por imagem, porque o OpenRouter não informa quantos serão.
-- `python -m pytest -q`: 151 passaram (eram 127), com o SDK `mcp` 2.3.0 e com o 2.4.1.
+- `python -m pytest -q`: 153 passaram (eram 129), com o SDK `mcp` 2.3.0 e com o 2.4.1.
   Os do MCP usam um OpenRouter de mentira em HTTP local, um deles pelo processo de
   verdade em stdio. Tirar a trava de concorrência, o `retries=0`, a exigência de limite
   ou a conferência do custo faz o teste correspondente falhar.

@@ -35,12 +35,16 @@ class Model:
     ``vendor`` é a parte antes da barra; ``name`` é o rótulo legível.
     ``completion_price`` é o preço por token de saída (USD), usado para ordenar
     do mais caro (tende a ser o mais capaz) para o mais barato.
+    ``created`` é o lançamento (epoch em segundos) e ``expiration_date`` o dia em
+    que o modelo sai do OpenRouter (``AAAA-MM-DD``); ``None`` quando não vêm.
     """
 
     id: str
     vendor: str
     name: str
     completion_price: float = 0.0
+    created: int | None = None
+    expiration_date: str | None = None
 
 
 def _completion_price(item: dict) -> float:
@@ -60,12 +64,18 @@ def _parse_models(payload: dict) -> list[Model]:
             continue
         vendor = model_id.split("/", 1)[0]
         name = (item.get("name") or model_id).strip()
+        created = item.get("created")
+        expiration_date = item.get("expiration_date")
         models.append(
             Model(
                 id=model_id,
                 vendor=vendor,
                 name=name,
                 completion_price=_completion_price(item),
+                created=created if isinstance(created, int) else None,
+                expiration_date=(
+                    expiration_date if isinstance(expiration_date, str) else None
+                ),
             )
         )
     return models
@@ -118,7 +128,9 @@ def load_models(force_refresh: bool = False, timeout: float = 10.0) -> list[Mode
 
     if not force_refresh and cache_fresh:
         cached = _read_cache()
-        if cached:
+        # Cache gravado por versão anterior não tem as datas: busca de novo em vez
+        # de esconder os campos até ele vencer.
+        if cached and any(m.created for m in cached):
             return cached
 
     try:
