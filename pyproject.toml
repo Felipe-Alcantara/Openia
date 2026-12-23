@@ -11,6 +11,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+    "openia[mcp]",
+]
+mcp = [
+    "mcp>=2.3,<3",
 ]
 
 [project.scripts]

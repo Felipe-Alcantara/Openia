@@ -2,7 +2,8 @@
 
 Usado tanto para mostrar o gasto dentro do menu quanto para alimentar a
 statusline do Claude Code. Consulta ``/api/v1/credits``, que devolve o total de
-créditos e o total já consumido na conta da chave informada.
+créditos e o total já consumido na conta da chave informada, e ``/api/v1/key``,
+que devolve o limite de gasto da própria chave (o teto do servidor MCP).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import urllib.request
 from dataclasses import dataclass
 
 CREDITS_URL = "https://openrouter.ai/api/v1/credits"
+KEY_URL = "https://openrouter.ai/api/v1/key"
 
 # Desfechos de ``check_api_key``. Só ``CHAVE_RECUSADA`` diz algo sobre a chave:
 # rede fora, timeout ou servidor com problema nunca podem virar "chave inválida".
@@ -44,6 +46,16 @@ class Usage:
 
 
 @dataclass(frozen=True)
+class KeyLimit:
+    """Limite de gasto da própria chave, em US$; ``limit`` None é chave sem teto."""
+
+    limit: float | None
+    remaining: float
+    reset: str | None
+    used_today: float
+
+
+@dataclass(frozen=True)
 class KeyCheck:
     """Resultado de validar uma chave contra o OpenRouter.
 
@@ -65,7 +77,11 @@ class KeyCheck:
 
 
 def _credits_request(api_key: str, timeout: float) -> dict:
-    """Faz a chamada a ``/credits`` e devolve o JSON; levanta ``UsageError``.
+    return _consultar(CREDITS_URL, api_key, timeout)
+
+
+def _consultar(url: str, api_key: str, timeout: float) -> dict:
+    """Faz um GET autenticado e devolve o JSON; levanta ``UsageError``.
 
     Distingue a falha de autenticação (401/403) das demais para que o chamador
     saiba se o problema é a chave em si ou a rede.
@@ -73,7 +89,7 @@ def _credits_request(api_key: str, timeout: float) -> dict:
     if not api_key:
         raise UsageError("chave do OpenRouter ausente.")
     req = urllib.request.Request(
-        CREDITS_URL,
+        url,
         headers={"Authorization": f"Bearer {api_key}", "User-Agent": "openia"},
     )
     try:
@@ -156,6 +172,26 @@ def fetch_usage(api_key: str, timeout: float = 10.0) -> Usage:
         )
     except (TypeError, ValueError) as exc:
         raise UsageError("resposta de uso em formato inesperado.") from exc
+
+
+def fetch_key_limit(api_key: str, timeout: float = 10.0) -> KeyLimit:
+    """Consulta o limite da própria chave. Levanta ``UsageError`` em falha.
+
+    Um valor que não dá para ler é falha, nunca "sem limite" nem "sobra tudo":
+    quem chama decide gasto com esta resposta.
+    """
+    payload = _consultar(KEY_URL, api_key, timeout)
+    data = payload.get("data") if isinstance(payload, dict) else None
+    try:
+        limite = data["limit"]
+        return KeyLimit(
+            limit=None if limite is None else float(limite),
+            remaining=0.0 if limite is None else float(data["limit_remaining"]),
+            reset=data.get("limit_reset"),
+            used_today=float(data.get("usage_daily") or 0),
+        )
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise UsageError("resposta de limite em formato inesperado.") from exc
 
 
 def format_line(usage: Usage) -> str:

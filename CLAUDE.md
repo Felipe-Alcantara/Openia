@@ -73,6 +73,7 @@ openia/
 ├── interfaces/          # Contrato (base.py) + Registro (registry.py)
 ├── cli.py               # Comandos Typer + menu interativo
 ├── image.py             # Geração segura de imagens e artefatos JSON
+├── mcp_server.py        # Servidor MCP (`openia mcp`): imagem para agentes, com teto
 ├── config.py            # Chaves do OpenRouter + ambiente de execução
 ├── runner.py            # Instalar / detectar / executar (isola pip, npm, SO)
 ├── models.py            # Catálogo de modelos do OpenRouter (cache 24h)
