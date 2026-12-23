@@ -53,7 +53,7 @@ servidor = MCPServer(
         "chame preco_do_modelo e diga o custo estimado; depois, diga o custo real. "
         "Uma imagem por vez."
     ),
-    log_level=None,
+    log_level="WARNING",
 )
 
 
