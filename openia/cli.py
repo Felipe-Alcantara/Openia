@@ -3,6 +3,7 @@
 Comandos:
     openia list                  lista as interfaces suportadas
     openia image ...              gera imagem sem prompts e devolve JSON seguro
+    openia mcp                    servidor MCP: imagem para agentes, com teto
     openia list --json            contrato de interfaces para integrações
     openia models --json          contrato do catálogo de modelos
     openia key add [NOME]        adiciona uma chave nomeada do OpenRouter e a ativa
@@ -456,6 +457,18 @@ def generate_image_command(
         raise typer.Exit(code=exc.exit_code) from None
 
     typer.echo(json.dumps(resultado.to_dict(), ensure_ascii=False))
+
+
+@app.command("mcp")
+def mcp_command() -> None:
+    """Servidor MCP (stdio): agentes geram imagem com custo estimado e teto."""
+    try:
+        from . import mcp_server
+    except ModuleNotFoundError:
+        raise _err(
+            "falta o componente do MCP. Instale com: pip install 'openia[mcp]'"
+        ) from None
+    mcp_server.servidor.run()
 
 
 @key_app.command("add")

@@ -1,6 +1,6 @@
 [project]
 name = "openia"
-version = "0.2.1"
+version = "0.3.0"
 description = "Launcher de CLIs de IA de terminal compatíveis com OpenRouter."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -11,6 +11,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+    "openia[mcp]",
+]
+mcp = [
+    "mcp>=2.3,<3",
 ]
 
 [project.scripts]

@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import math
 import os
 import re
 import socket
@@ -236,9 +237,11 @@ class ImageResult:
     outputs: tuple[ImageOutput, ...]
     created_at: str
     completed_at: str
+    # O que o OpenRouter cobrou, em US$; None quando ele não informa.
+    cost_usd: float | None = None
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "version": SCHEMA_VERSION,
             "ok": True,
             "requestId": self.request_id,
@@ -247,6 +250,19 @@ class ImageResult:
             "createdAt": self.created_at,
             "completedAt": self.completed_at,
         }
+        if self.cost_usd is not None:
+            payload["custoUsd"] = self.cost_usd
+        return payload
+
+
+@dataclass(frozen=True)
+class ImagePrice:
+    """Faixa estimada, em US$, de uma imagem de um modelo."""
+
+    min_usd: float
+    max_usd: float
+    # Cobrado por token ou megapixel: o total só se sabe depois de gerar.
+    approximate: bool
 
 
 CancelChecker = Callable[[], bool]
@@ -912,6 +928,84 @@ def list_image_models(
     return tuple(modelos)
 
 
+# shortcut: o OpenRouter não diz quantos tokens ou megapixels a imagem terá; a faixa
+# cobre o que OpenAI e Google publicam. Trocar se ele passar a informar.
+_TOKENS_POR_IMAGEM = (1_000, 8_000)
+_MEGAPIXELS = {
+    None: (1.0, 4.2),
+    "512": (1.0, 1.0),
+    "1K": (1.0, 1.1),
+    "2K": (4.0, 4.2),
+    "4K": (16.0, 16.8),
+}
+
+
+def _valor_usd(value: object) -> float | None:
+    """Número finito e não negativo; preço ausente nunca pode parecer grátis."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        numero = float(value)
+    except ValueError:
+        return None
+    return numero if math.isfinite(numero) and numero >= 0 else None
+
+
+def estimate_image_price(
+    model: str,
+    api_key: str | None,
+    *,
+    resolution: str | None = None,
+    timeout: float = DEFAULT_TIMEOUT,
+    opener: Urlopen | None = None,
+) -> ImagePrice | None:
+    """Estima quanto custa uma imagem do modelo; ``None`` sem preço legível.
+
+    Junta todos os provedores e variantes que podem atender o pedido, porque
+    quem escolhe o provedor é o OpenRouter. O texto da descrição, centavos de
+    centavo, fica de fora.
+    """
+    if not _SAFE_MODEL.fullmatch(model) or ".." in model:
+        raise ImageValidationError("o modelo deve usar o formato empresa/modelo.")
+    payload = _request_json(
+        f"{IMAGE_MODELS_URL}/{urllib.parse.quote(model, safe='/:~')}/endpoints",
+        api_key=_validate_api_key(api_key),
+        payload=None,
+        timeout=timeout,
+        retries=1,
+        phase="endpoints",
+        opener=opener,
+    )
+    por_imagem: list[tuple[str, float]] = []
+    aproximados: list[float] = []
+    endpoints = payload.get("endpoints")
+    for endpoint in endpoints if isinstance(endpoints, list) else []:
+        precos = endpoint.get("pricing") if isinstance(endpoint, dict) else None
+        for item in precos if isinstance(precos, list) else []:
+            if not isinstance(item, dict) or item.get("billable") != "output_image":
+                continue
+            custo = _valor_usd(item.get("cost_usd"))
+            if custo is None:
+                continue
+            if item.get("unit") == "image":
+                por_imagem.append((str(item.get("variant") or "").lower(), custo))
+            elif item.get("unit") == "token":
+                aproximados += [custo * n for n in _TOKENS_POR_IMAGEM]
+            elif item.get("unit") == "megapixel":
+                faixa = _MEGAPIXELS.get(resolution, _MEGAPIXELS["4K"])
+                aproximados += [custo * n for n in faixa]
+    # Com a resolução escolhida, só as variantes dela ("1k", "low_1k"); sem casar, todas.
+    da_resolucao = [
+        custo
+        for nome, custo in por_imagem
+        if resolution and nome.endswith(resolution.lower())
+    ]
+    valores = (da_resolucao or [custo for _, custo in por_imagem]) + aproximados
+    if not valores:
+        return None
+    return ImagePrice(min(valores), max(valores), approximate=bool(aproximados))
+
+
 def _validate_model_capabilities(
     request: ImageRequest, models: tuple[ImageModel, ...]
 ) -> None:
@@ -1189,6 +1283,11 @@ def _cleanup(paths: list[Path]) -> None:
             pass
 
 
+def _custo_real(resposta: dict[str, object]) -> float | None:
+    uso = resposta.get("usage")
+    return _valor_usd(uso.get("cost")) if isinstance(uso, dict) else None
+
+
 def generate_image(
     request: ImageRequest,
     api_key: str | None,
@@ -1293,6 +1392,7 @@ def generate_image(
             outputs=tuple(outputs),
             created_at=iniciado,
             completed_at=_now(),
+            cost_usd=_custo_real(resposta),
         )
     except KeyboardInterrupt:
         _cleanup(escritos)

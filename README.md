@@ -30,6 +30,7 @@ modelos, cuja lista vem da API do OpenRouter ao vivo.
 
 - [🖼️ Geração não interativa de imagens](#-geração-não-interativa-de-imagens)
 - [🧩 Integração com o Felixo AI Core](#-integração-com-o-felixo-ai-core)
+- [🤖 Servidor MCP: imagem para agentes](#-servidor-mcp-imagem-para-agentes)
 - [🧬 Escolha de Modelo (empresa → modelo)](#-escolha-de-modelo-empresa--modelo)
 - [🧩 Interfaces Suportadas](#-interfaces-suportadas)
 - [🔑 Várias Chaves Nomeadas](#-várias-chaves-nomeadas)
@@ -72,6 +73,7 @@ Openia/
 │   │   └── registry.py         # Registro das CLIs suportadas (único ponto a editar)
 │   ├── cli.py                  # Comandos Typer (list/key/install/run) e o menu
 │   ├── image.py                # Geração segura de imagens e artefatos JSON
+│   ├── mcp_server.py           # Servidor MCP: imagem para agentes, com teto
 │   ├── config.py               # Chaves do OpenRouter + montagem do ambiente
 │   ├── runner.py               # Instalar / detectar / executar (isola pip, npm, SO)
 │   ├── models.py               # Catálogo de modelos do OpenRouter (com cache 24h)
@@ -264,9 +266,13 @@ Exemplo de resposta de sucesso:
     {"path": "/caminho/do/host/openia-image-pedido-42-1.png", "mime": "image/png", "bytes": 123456}
   ],
   "createdAt": "2026-09-14T01:00:00.000Z",
-  "completedAt": "2026-09-14T01:01:00.000Z"
+  "completedAt": "2026-09-14T01:01:00.000Z",
+  "custoUsd": 0.0385
 }
 ```
+
+`custoUsd` é o que o OpenRouter cobrou pela operação (`usage.cost` da resposta).
+O campo só aparece quando ele informa o valor: ausência não quer dizer grátis.
 
 PNG, JPEG, WebP e SVG são os únicos MIME types aceitos na saída. Cada artefato
 tem limite de 25 MiB, é validado pelo conteúdo e gravado em arquivo temporário
@@ -298,8 +304,8 @@ válido existente, sem cache persistente de conteúdo ou retenção automática.
 
 O diretório de saída pertence ao host: sucesso mantém o arquivo final, enquanto
 falha/cancelamento remove somente arquivos novos e temporários. O limite padrão
-é 25 MiB por artefato, e custo por operação não é inventado no envelope; uso e
-saldo continuam sendo consultados separadamente pela conta OpenRouter.
+é 25 MiB por artefato. O custo do envelope é o que o OpenRouter informou, nunca
+uma estimativa; uso e saldo continuam sendo consultados separadamente.
 
 ### Smoke do pacote instalado
 
@@ -329,6 +335,43 @@ a pessoa precisa aumentar o limite da chave no OpenRouter, não trocá-la. O 401
 os demais 403 continuam `authentication_error` (saída 3). No Linux, um contêiner
 descartável (`docker run --rm -e OPENROUTER_API_KEY python:3.12-slim …`) é o
 ambiente limpo.
+
+## 🤖 Servidor MCP: imagem para agentes
+
+`openia mcp` é um servidor MCP (stdio) para um agente (Claude Code e outros)
+gerar imagem com a sua chave do OpenRouter. O componente é opcional:
+
+```bash
+pip install "openia[mcp] @ https://github.com/Felipe-Alcantara/Openia/archive/main.zip"
+openia mcp
+```
+
+| Ferramenta | O que faz | Gasta? |
+| --- | --- | --- |
+| `listar_modelos_de_imagem` | ids dos modelos que geram imagem | não |
+| `preco_do_modelo` | faixa de custo estimada de uma imagem, em US$ | não |
+| `consultar_saldo` | teto da chave, o que resta dele e saldo da conta | não |
+| `gerar_imagem` | gera **uma** imagem e devolve o caminho e o custo real | **sim** |
+
+O que segura o gasto:
+
+- **O teto é o limite da própria chave no OpenRouter**, que vale até com um
+  agente em laço. Chave sem limite é recusada: crie em openrouter.ai → Keys uma
+  chave só para os agentes, com limite de crédito e, se quiser, renovação diária.
+- **Custo antes.** `gerar_imagem` exige o `custo_estimado_usd` que a pessoa vê ao
+  aprovar. O servidor refaz a conta e recusa se a estimativa for maior do que o
+  valor mostrado ou do que resta no teto. Sem conseguir ler limite ou preço, nada
+  é gerado.
+- **Custo depois.** `custoUsd` é o valor cobrado. Em modelo cobrado por token ou
+  megapixel a estimativa é aproximada (`aproximado: true`), e o real pode passar dela.
+- **Sem nova tentativa.** Num timeout sai um pedido só, e a resposta diz
+  "resultado desconhecido": a imagem pode ter sido cobrada.
+- **Pedir a sua confirmação é papel do agente.** Fora do Felixo AI Core, não
+  libere `gerar_imagem` para rodar sem perguntar.
+
+A imagem vai para a pasta de `OPENIA_MCP_SAIDA` (sem ela, `~/openia-imagens`), com
+um recibo JSON ao lado: modelo, descrição, custo estimado e custo real. A chave vem
+de `OPENROUTER_API_KEY` ou do Openia e não aparece em resposta, log nem recibo.
 
 ## 🧬 Escolha de Modelo (empresa → modelo)
 

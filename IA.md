@@ -650,3 +650,45 @@ fixa o Openia por commit, então subir a versão e o pino é uma entrega à part
 - Medido na listagem pública: 488 modelos, todos com `created`, 28 com
   `expiration_date`. `python -m pytest -q`: 129 passaram (eram 127).
 - A versão segue 0.2.1: subir a versão e o pino do Felixo é uma entrega à parte.
+
+## [2026-12-23] `openia mcp`: agentes geram imagem com custo antes, custo depois e teto na chave
+
+Task `Openia/MCP — criar o servidor MCP do Openia`, feita por Claude Code
+(Opus 5.6). O outro lado (catálogo, confirmação e bloco no canvas) está no
+Felixo-AI-Core.
+
+### O que mudou
+
+- `openia mcp` (stdio, extra `openia[mcp]`): `listar_modelos_de_imagem`,
+  `preco_do_modelo`, `consultar_saldo` e `gerar_imagem`. Só a última gasta.
+- `openia image --json` ganhou `custoUsd` (o `usage.cost` da resposta), só quando o
+  OpenRouter informa.
+- Versão 0.3.0, já com o `key_limit` de 26/10 (a 0.2.2 que ia levá-lo não saiu).
+
+### Decisões
+
+- **Chave sem limite é recusada**, em vez de só avisar. O limite da chave é o único
+  teto que vale com um agente em laço e sem confirmação, e pôr um custa um minuto.
+  Limite ou preço que não dá para ler também não gera.
+- **`custo_estimado_usd` é obrigatório.** É assim que o valor aparece na pergunta que
+  o agente faz à pessoa. O servidor refaz a conta e recusa se ela passar do que foi
+  mostrado: o agente não consegue mostrar um valor baixo e gastar outro.
+- **Uma imagem por chamada e sem referências** nesta versão: cada sim vale uma
+  cobrança, e a estimativa não depende de preço de entrada.
+- **`retries=0`.** O OpenRouter não documenta o `Idempotency-Key` para imagem; repetir
+  depois de um timeout pode cobrar duas vezes.
+- **Texto, `run`, `install` e `key` ficam de fora**: são da pessoa, não do agente.
+
+### Medido
+
+- Preços públicos em 23/12/2026: 70 modelos, cobrados por imagem (com variantes de
+  resolução), por token ou por megapixel. Para token a estimativa supõe de 1.000 a
+  8.000 tokens por imagem, porque o OpenRouter não informa quantos serão.
+- `python -m pytest -q`: 153 passaram (eram 129), com o SDK `mcp` 2.3.0 e com o 2.4.1.
+  Os do MCP usam um OpenRouter de mentira em HTTP local, um deles pelo processo de
+  verdade em stdio. Tirar a trava de concorrência, o `retries=0`, a exigência de limite
+  ou a conferência do custo faz o teste correspondente falhar.
+- O 2.3.0 não aceita `log_level=None`, que o 2.4.1 aceita: teste com a versão travada
+  do Felixo (`openia.requisitos.txt`), não só com a mais nova.
+- **Não medido:** geração real pelo MCP (gasta crédito) e o formato real de
+  `/api/v1/key` com renovação diária.
