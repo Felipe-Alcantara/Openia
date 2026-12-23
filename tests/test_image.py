@@ -105,6 +105,25 @@ def test_generate_grava_png_atomicamente_e_devolve_metadados(tmp_path, monkeypat
     assert chamadas[1][0].headers["Idempotency-key"] == "pedido-1"
 
 
+@pytest.mark.parametrize(
+    ("uso", "esperado"),
+    [({"cost": 0.0385}, 0.0385), ({"cost": "nan"}, None), ({}, None), (None, None)],
+)
+def test_custo_real_vem_do_openrouter_e_so_quando_ele_informa(
+    tmp_path, monkeypatch, uso, esperado
+):
+    def fake_urlopen(req, timeout=None):
+        if req.full_url.endswith("/models"):
+            return _Response(_models_response())
+        return _Response({"data": [{"b64_json": PNG_B64}], "usage": uso})
+
+    monkeypatch.setattr(image.urllib.request, "urlopen", fake_urlopen)
+    payload = image.generate_image(_request(tmp_path), VALID_KEY).to_dict()
+
+    assert payload.get("custoUsd") == esperado
+    assert ("custoUsd" in payload) is (esperado is not None)
+
+
 def test_referencia_url_e_base64_formam_input_references(tmp_path):
     referencia_base64 = base64.b64encode(PNG).decode("ascii")
     requisicao = _request(
