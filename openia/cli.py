@@ -226,12 +226,18 @@ def _interface_payload(iface: AIInterface) -> dict[str, object]:
 
 def _model_payload(model: "models.Model") -> dict[str, object]:
     """DTO público de modelo, sem copiar respostas arbitrárias da API."""
-    return {
+    payload: dict[str, object] = {
         "id": model.id,
         "vendor": model.vendor,
         "name": model.name,
         "completionPrice": model.completion_price,
     }
+    # Mesmos nomes da API do OpenRouter; ausentes quando ela não informa.
+    if model.created is not None:
+        payload["created"] = model.created
+    if model.expiration_date:
+        payload["expiration_date"] = model.expiration_date
+    return payload
 
 
 def _apply_or_explain_model(iface: AIInterface, model_id: str | None) -> str | None:

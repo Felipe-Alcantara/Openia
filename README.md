@@ -174,6 +174,10 @@ O contrato é intencionalmente pequeno: o Felixo verifica `openia --version`,
 consulta `openia list --json` e `openia models --json`, e não mantém uma segunda
 lista de interfaces ou modelos.
 
+Cada modelo de `openia models --json` traz `id`, `vendor`, `name` e
+`completionPrice` e, quando o OpenRouter informa, `created` (lançamento, epoch em
+segundos) e `expiration_date` (dia em que o modelo sai, `AAAA-MM-DD`).
+
 Na configuração de spawn do Felixo, a pessoa escolhe a interface, o modelo e a
 chave na própria interface gráfica. A chave é enviada uma vez ao comando oculto
 `openia key set-stdin felixo --json` por stdin; ela nunca entra em argumento,

@@ -49,7 +49,15 @@ def test_models_json_expoe_apenas_campos_publicos(monkeypatch):
                 vendor="anthropic",
                 name="Claude Sonnet 4",
                 completion_price=0.000015,
-            )
+            ),
+            models.Model(
+                id="openai/gpt-5",
+                vendor="openai",
+                name="GPT-5",
+                completion_price=0.00001,
+                created=1754587413,
+                expiration_date="2027-02-09",
+            ),
         ],
     )
 
@@ -63,7 +71,15 @@ def test_models_json_expoe_apenas_campos_publicos(monkeypatch):
                 "vendor": "anthropic",
                 "name": "Claude Sonnet 4",
                 "completionPrice": 0.000015,
-            }
+            },
+            {
+                "id": "openai/gpt-5",
+                "vendor": "openai",
+                "name": "GPT-5",
+                "completionPrice": 0.00001,
+                "created": 1754587413,
+                "expiration_date": "2027-02-09",
+            },
         ]
     }
 
